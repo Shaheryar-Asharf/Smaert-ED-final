@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartED Admin Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #333; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { background: #1565c0; color: #fff; padding: 16px 24px;
+             display: flex; align-items: center; justify-content: space-between; }
+    header h1 { font-size: 22px; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+    nav button { padding: 10px 20px; border: none; border-radius: 8px;
+                 cursor: pointer; font-size: 14px; background: #e3eaf5; color: #1565c0; }
+    nav button.active { background: #1565c0; color: #fff; }
+
+    .card { background: #fff; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 24px; margin-bottom: 16px; }
+    .card h2 { font-size: 18px; margin-bottom: 16px; color: #1565c0; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { background: #e8f0fe; text-align: left; padding: 10px 12px; }
+    td { padding: 10px 12px; border-bottom: 1px solid #eee; vertical-align: middle; }
+    tr:hover td { background: #f7f9ff; }
+
+    .btn { padding: 6px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .btn-green  { background: #43a047; color: #fff; }
+    .btn-red    { background: #e53935; color: #fff; }
+    .btn-blue   { background: #1565c0; color: #fff; }
+    .btn-orange { background: #f57c00; color: #fff; }
+
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; margin-bottom: 4px; color: #555; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #ccc;
+      border-radius: 8px; font-size: 14px; }
+    textarea { min-height: 140px; resize: vertical; }
+
+    #loginSection { display: flex; align-items: center;
+                    justify-content: center; min-height: 100vh; background: #e8f0fe; }
+    #loginBox { background: #fff; padding: 40px; border-radius: 16px;
+                box-shadow: 0 4px 24px rgba(0,0,0,.12); width: 360px; }
+    #loginBox h2 { text-align: center; margin-bottom: 24px; color: #1565c0; }
+
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px;
+             font-size: 12px; font-weight: 600; }
+    .badge-green  { background: #e8f5e9; color: #388e3c; }
+    .badge-orange { background: #fff3e0; color: #f57c00; }
+    .hidden { display: none !important; }
+    .success { color: #388e3c; font-size: 13px; margin-top: 8px; }
+    .error   { color: #e53935; font-size: 13px; margin-top: 8px; }
+
+    #toast { position: fixed; bottom: 24px; right: 24px; background: #323232;
+             color: #fff; padding: 12px 20px; border-radius: 8px;
+             font-size: 14px; opacity: 0; transition: opacity .3s; z-index: 9999; pointer-events: none; }
+
+    /* Modal */
+    #assignModal {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center; z-index: 1000;
+    }
+    #assignBox {
+      background: #fff; border-radius: 16px; padding: 28px;
+      width: 520px; max-width: 95vw; max-height: 80vh;
+      display: flex; flex-direction: column; gap: 16px;
+      overflow: hidden;
+    }
+    #assignBox h3 { font-size: 17px; color: #1565c0; flex-shrink: 0; }
+    #assignList {
+      overflow-y: auto; flex: 1; border: 1px solid #e0e0e0;
+      border-radius: 8px; padding: 8px; min-height: 100px;
+    }
+    .assign-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 6px;
+    }
+    .assign-item:hover { background: #f0f4ff; }
+    .assign-item input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
+    .assign-item label { cursor: pointer; flex: 1; margin: 0; font-size: 14px; color: #333; }
+    .assign-footer { display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
+
+    .loading { text-align: center; padding: 24px; color: #888; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Login ── -->
+<div id="loginSection">
+  <div id="loginBox">
+    <h2>🎓 SmartED Admin</h2>
+    <div class="form-group">
+      <label>Email</label>
+      <input id="loginEmail" type="email" placeholder="admin@example.com" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input id="loginPassword" type="password" placeholder="••••••••" />
+    </div>
+    <button class="btn btn-blue" style="width:100%;padding:12px" onclick="adminLogin()">Login</button>
+    <p id="loginError" class="error hidden"></p>
+  </div>
+</div>
+
+<!-- ── Main App ── -->
+<div id="mainApp" class="hidden">
+  <header>
+    <h1>🎓 SmartED Admin Portal</h1>
+    <button class="btn" style="background:rgba(255,255,255,.15);color:#fff" onclick="adminLogout()">Logout</button>
+  </header>
+
+  <div class="container">
+    <nav>
+      <button class="active" onclick="showTab('students')">👥 Students</button>
+      <button onclick="showTab('subjects')">📚 Subjects</button>
+      <button onclick="showTab('chapters')">📖 Chapters</button>
+      <button onclick="showTab('quizzes')">❓ Quizzes</button>
+    </nav>
+
+    <!-- STUDENTS -->
+    <div id="tab-students">
+      <div class="card">
+        <h2>Student Registrations</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <span id="studentCount" style="font-size:13px;color:#666">Loading…</span>
+          <button class="btn btn-blue" onclick="loadStudents()">↻ Refresh</button>
+        </div>
+        <div id="studentsLoading" class="loading">Loading students…</div>
+        <table id="studentsTableWrap" class="hidden">
+          <thead>
+            <tr>
+              <th>Name</th><th>Email</th><th>Class</th>
+              <th>Roll No</th><th>Status</th><th>Mode</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SUBJECTS -->
+    <div id="tab-subjects" class="hidden">
+      <div class="card">
+        <h2>Add New Subject</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end">
+          <div class="form-group" style="margin:0">
+            <label>Subject Name</label>
+            <input id="subjectName" placeholder="e.g. Biology" />
+          </div>
+          <div class="form-group" style="margin:0">
+            <label>Class Level</label>
+            <select id="subjectClass">
+              <option>Class 9</option><option>Class 10</option>
+              <option>Class 11</option><option>Class 12</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label>Color</label>
+            <input id="subjectColor" type="color" value="#2196F3" style="height:42px;padding:4px" />
+          </div>
+          <button class="btn btn-blue" onclick="addSubject()">Add</button>
+        </div>
+        <p id="subjectMsg" class="success hidden"></p>
+      </div>
+      <div class="card">
+        <h2>All Subjects</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Class</th><th>Color</th><th>Actions</th></tr></thead>
+          <tbody id="subjectsTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CHAPTERS -->
+    <div id="tab-chapters" class="hidden">
+      <div class="card">
+        <h2>Add / Edit Chapter</h2>
+        <div class="form-group">
+          <label>Subject</label>
+          <select id="chapterSubject" onchange="loadChaptersForSubject()"></select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group">
+            <label>Chapter Number</label>
+            <input id="chapterNumber" type="number" min="1" placeholder="1" />
+          </div>
+          <div class="form-group">
+            <label>Chapter Title</label>
+            <input id="chapterTitle" placeholder="Introduction to Cells" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Content (paste full chapter text)</label>
+          <textarea id="chapterContent" placeholder="Paste the full chapter content here…"></textarea>
+        </div>
+        <button class="btn btn-blue" onclick="saveChapter()">Save Chapter</button>
+        <p id="chapterMsg" class="success hidden"></p>
+      </div>
+      <div class="card">
+        <h2>Chapters in Selected Subject</h2>
+        <table>
+          <thead><tr><th>#</th><th>Title</th><th>Preview</th><th>Actions</th></tr></thead>
+          <tbody id="chaptersTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- QUIZZES -->
+    <div id="tab-quizzes" class="hidden">
+      <div class="card">
+        <h2>Add Quiz Question</h2>
+        <div class="form-group">
+          <label>Subject</label>
+          <select id="quizSubject" onchange="loadChaptersForQuiz()"></select>
+        </div>
+        <div class="form-group">
+          <label>Chapter</label>
+          <select id="quizChapter" onchange="loadQuizzes()"></select>
+        </div>
+        <div class="form-group">
+          <label>Question</label>
+          <input id="quizQuestion" placeholder="Enter question…" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-group"><label>Option 1</label><input id="opt0" placeholder="Option A" /></div>
+          <div class="form-group"><label>Option 2</label><input id="opt1" placeholder="Option B" /></div>
+          <div class="form-group"><label>Option 3</label><input id="opt2" placeholder="Option C" /></div>
+          <div class="form-group"><label>Option 4</label><input id="opt3" placeholder="Option D" /></div>
+        </div>
+        <div class="form-group">
+          <label>Correct Answer</label>
+          <select id="correctAnswer">
+            <option value="0">Option 1</option><option value="1">Option 2</option>
+            <option value="2">Option 3</option><option value="3">Option 4</option>
+          </select>
+        </div>
+        <button class="btn btn-blue" onclick="addQuiz()">Add Question</button>
+        <p id="quizMsg" class="success hidden"></p>
+      </div>
+      <div class="card">
+        <h2>Existing Questions</h2>
+        <table>
+          <thead><tr><th>Question</th><th>Options</th><th>Answer</th><th>Actions</th></tr></thead>
+          <tbody id="quizzesTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Subject Assignment Modal ── -->
+<div id="assignModal" class="hidden">
+  <div id="assignBox">
+    <h3 id="assignTitle">Assign Subjects</h3>
+    <div id="assignList"></div>
+    <div class="assign-footer">
+      <button class="btn" style="background:#eee;color:#333" onclick="closeAssign()">Cancel</button>
+      <button class="btn btn-blue" onclick="saveAssign()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Init ──────────────────────────────────────────────────────────────────────
+const SUPABASE_URL  = 'https://vargyouzdgtgzklgrwqf.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_tdZ5kPSItYkf-CrNzfW_Dw_4zrqlRG0';
+
+let sb;
+try {
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+} catch (e) {
+  alert('Failed to initialise Supabase: ' + e.message);
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let _toastTimer = null;
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = isError ? '#c62828' : '#2e7d32';
+  el.style.opacity = '1';
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 3500);
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+async function adminLogin() {
+  const email    = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value.trim();
+  const errEl    = document.getElementById('loginError');
+  errEl.classList.add('hidden');
+
+  if (!email || !password) {
+    errEl.textContent = 'Please enter email and password.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) {
+    errEl.textContent = error.message;
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  // Verify admin role
+  const { data: userRow, error: roleErr } = await sb
+    .from('users')
+    .select('role')
+    .eq('id', data.user.id)
+    .maybeSingle();
+
+  if (roleErr || !userRow || userRow.role !== 'admin') {
+    await sb.auth.signOut();
+    errEl.textContent = 'Access denied. Admins only.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('loginSection').classList.add('hidden');
+  document.getElementById('mainApp').classList.remove('hidden');
+  loadAll();
+}
+
+async function adminLogout() {
+  await sb.auth.signOut();
+  document.getElementById('mainApp').classList.add('hidden');
+  document.getElementById('loginSection').classList.remove('hidden');
+}
+
+// ── Tab navigation ────────────────────────────────────────────────────────────
+const TAB_NAMES = ['students', 'subjects', 'chapters', 'quizzes'];
+
+function showTab(name) {
+  TAB_NAMES.forEach(t => document.getElementById('tab-' + t).classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach((b, i) => {
+    b.classList.toggle('active', TAB_NAMES[i] === name);
+  });
+}
+
+async function loadAll() {
+  await Promise.all([loadStudents(), loadSubjects()]);
+}
+
+// ── STUDENTS ──────────────────────────────────────────────────────────────────
+async function loadStudents() {
+  const loadingEl = document.getElementById('studentsLoading');
+  const tableEl   = document.getElementById('studentsTableWrap');
+  const tbody     = document.getElementById('studentsTable');
+  const countEl   = document.getElementById('studentCount');
+
+  loadingEl.classList.remove('hidden');
+  tableEl.classList.add('hidden');
+  countEl.textContent = 'Loading…';
+
+  const { data, error } = await sb
+    .from('users')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  loadingEl.classList.add('hidden');
+
+  if (error) {
+    countEl.textContent = 'Error loading students.';
+    toast('DB error: ' + error.message, true);
+    console.error('loadStudents error:', error);
+    return;
+  }
+
+  // Show everyone except admins
+  const students = (data || []).filter(u => u.role !== 'admin');
+  const pending  = students.filter(u => !u.approved).length;
+
+  countEl.textContent = students.length + ' student(s) — ' + pending + ' pending approval';
+  tbody.innerHTML = '';
+
+  if (students.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:32px">No students registered yet.</td></tr>';
+    tableEl.classList.remove('hidden');
+    return;
+  }
+
+  students.forEach(u => {
+    // Escape values to prevent XSS / broken HTML from names with apostrophes
+    const safeId    = escHtml(u.id);
+    const safeName  = escHtml(u.full_name  || '—');
+    const safeEmail = escHtml(u.email      || '—');
+    const safeClass = escHtml(u.class_level|| '—');
+    const safeRoll  = escHtml(u.roll_number|| '—');
+
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + safeName  + '</td>' +
+      '<td>' + safeEmail + '</td>' +
+      '<td>' + safeClass + '</td>' +
+      '<td>' + safeRoll  + '</td>' +
+      '<td>' +
+        '<span class="badge ' + (u.approved ? 'badge-green' : 'badge-orange') + '">' +
+          (u.approved ? 'Approved' : 'Pending') +
+        '</span>' +
+      '</td>' +
+      '<td>' +
+        '<select onchange="setMode(\'' + safeId + '\', this.value)" style="padding:4px;border-radius:4px">' +
+          '<option value="graded"'   + (u.mode === 'graded'   ? ' selected' : '') + '>Graded</option>' +
+          '<option value="ungraded"' + (u.mode === 'ungraded' ? ' selected' : '') + '>Ungraded</option>' +
+        '</select>' +
+      '</td>' +
+      '<td style="display:flex;gap:6px;flex-wrap:wrap">' +
+        (!u.approved ? '<button class="btn btn-green"  onclick="approveUser(\'' + safeId + '\')">Approve</button>' : '') +
+        '<button class="btn btn-red"    onclick="rejectUser(\''  + safeId + '\')">Remove</button>' +
+        '<button class="btn btn-orange" onclick="openAssign(\'' + safeId + '\',\'' + safeName.replace(/'/g, "\\'") + '\')">Subjects</button>' +
+      '</td>';
+    tbody.appendChild(tr);
+  });
+
+  tableEl.classList.remove('hidden');
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function approveUser(id) {
+  const { error } = await sb.from('users').update({ approved: true }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Student approved!');
+  loadStudents();
+}
+
+async function rejectUser(id) {
+  if (!confirm('Permanently remove this student?')) return;
+  const { error } = await sb.from('users').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Student removed.');
+  loadStudents();
+}
+
+async function setMode(id, mode) {
+  const { error } = await sb.from('users').update({ mode }).eq('id', id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Mode set to ' + mode + '.');
+}
+
+// ── Subject assignment modal ───────────────────────────────────────────────────
+let _assignStudentId = null;
+
+async function openAssign(studentId, name) {
+  _assignStudentId = studentId;
+  document.getElementById('assignTitle').textContent = 'Subjects for ' + name;
+  document.getElementById('assignList').innerHTML = '<div class="loading">Loading…</div>';
+  document.getElementById('assignModal').classList.remove('hidden');
+
+  const [{ data: subjects, error: e1 }, { data: assigned, error: e2 }] = await Promise.all([
+    sb.from('subjects').select('*').order('class_level').order('name'),
+    sb.from('student_subjects').select('subject_id').eq('student_id', studentId),
+  ]);
+
+  if (e1 || e2) {
+    document.getElementById('assignList').innerHTML =
+      '<p style="color:#e53935;padding:8px">Error loading subjects. Check console.</p>';
+    console.error('openAssign errors:', e1, e2);
+    return;
+  }
+
+  const assignedIds = new Set((assigned || []).map(a => a.subject_id));
+  const list = document.getElementById('assignList');
+  list.innerHTML = '';
+
+  if (!subjects || subjects.length === 0) {
+    list.innerHTML = '<p style="color:#999;padding:8px">No subjects yet. Add subjects first.</p>';
+    return;
+  }
+
+  subjects.forEach(s => {
+    const item = document.createElement('div');
+    item.className = 'assign-item';
+
+    const cb = document.createElement('input');
+    cb.type    = 'checkbox';
+    cb.id      = 'sub_' + s.id;
+    cb.value   = s.id;
+    cb.checked = assignedIds.has(s.id);
+
+    const lbl = document.createElement('label');
+    lbl.htmlFor = 'sub_' + s.id;
+    lbl.innerHTML =
+      '<strong>' + escHtml(s.name) + '</strong>' +
+      '<span style="color:#888;font-size:12px;margin-left:8px">' + escHtml(s.class_level) + '</span>';
+
+    item.appendChild(cb);
+    item.appendChild(lbl);
+    list.appendChild(item);
+  });
+}
+
+function closeAssign() {
+  _assignStudentId = null;
+  document.getElementById('assignModal').classList.add('hidden');
+  document.getElementById('assignList').innerHTML = '';
+}
+
+async function saveAssign() {
+  if (!_assignStudentId) return;
+
+  const checked = Array.from(
+    document.querySelectorAll('#assignList input[type=checkbox]:checked')
+  ).map(cb => parseInt(cb.value, 10));
+
+  const { error: delErr } = await sb
+    .from('student_subjects')
+    .delete()
+    .eq('student_id', _assignStudentId);
+
+  if (delErr) { toast('Error saving: ' + delErr.message, true); return; }
+
+  if (checked.length > 0) {
+    const { error: insErr } = await sb
+      .from('student_subjects')
+      .insert(checked.map(subject_id => ({ student_id: _assignStudentId, subject_id })));
+    if (insErr) { toast('Error saving: ' + insErr.message, true); return; }
+  }
+
+  toast('Subjects saved!');
+  closeAssign();
+}
+
+// Close modal on backdrop click
+document.getElementById('assignModal').addEventListener('click', function (e) {
+  if (e.target === this) closeAssign();
+});
+
+// ── SUBJECTS ──────────────────────────────────────────────────────────────────
+let _subjects = [];
+
+async function loadSubjects() {
+  const { data, error } = await sb
+    .from('subjects')
+    .select('*')
+    .order('class_level')
+    .order('name');
+
+  if (error) { toast('Error loading subjects: ' + error.message, true); return; }
+
+  _subjects = data || [];
+  renderSubjectsTable();
+  populateSubjectDropdowns();
+}
+
+function renderSubjectsTable() {
+  const tbody = document.getElementById('subjectsTable');
+  tbody.innerHTML = '';
+  if (_subjects.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#999;padding:24px">No subjects yet.</td></tr>';
+    return;
+  }
+  _subjects.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + s.id + '</td>' +
+      '<td>' + escHtml(s.name) + '</td>' +
+      '<td>' + escHtml(s.class_level) + '</td>' +
+      '<td><span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:' + escHtml(s.color) + '"></span></td>' +
+      '<td><button class="btn btn-red" onclick="deleteSubject(' + s.id + ')">Delete</button></td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function populateSubjectDropdowns() {
+  ['chapterSubject', 'quizSubject'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    const prev = sel.value;
+    sel.innerHTML = _subjects.length === 0
+      ? '<option value="">— No subjects yet —</option>'
+      : _subjects.map(s =>
+          '<option value="' + s.id + '"' + (s.id == prev ? ' selected' : '') + '>' +
+          escHtml(s.name) + ' (' + escHtml(s.class_level) + ')</option>'
+        ).join('');
+  });
+  if (_subjects.length > 0) {
+    loadChaptersForSubject();
+    loadChaptersForQuiz();
+  }
+}
+
+async function addSubject() {
+  const name        = document.getElementById('subjectName').value.trim();
+  const class_level = document.getElementById('subjectClass').value;
+  const color       = document.getElementById('subjectColor').value;
+  if (!name) { toast('Enter a subject name.', true); return; }
+
+  const { error } = await sb.from('subjects').insert({ name, class_level, color });
+  if (error) { toast('Error: ' + error.message, true); return; }
+
+  const msg = document.getElementById('subjectMsg');
+  msg.textContent = '"' + name + '" added!';
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 2500);
+  document.getElementById('subjectName').value = '';
+  await loadSubjects();
+}
+
+async function deleteSubject(id) {
+  if (!confirm('Delete this subject and all its chapters?')) return;
+  const { error } = await sb.from('subjects').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Subject deleted.');
+  loadSubjects();
+}
+
+// ── CHAPTERS ──────────────────────────────────────────────────────────────────
+let _chapters = [];
+
+async function loadChaptersForSubject() {
+  const subjectId = document.getElementById('chapterSubject').value;
+  if (!subjectId) { _chapters = []; renderChaptersTable(); return; }
+
+  const { data, error } = await sb
+    .from('chapters')
+    .select('*')
+    .eq('subject_id', subjectId)
+    .order('chapter_number');
+
+  if (error) { toast('Error loading chapters: ' + error.message, true); return; }
+  _chapters = data || [];
+  renderChaptersTable();
+}
+
+function renderChaptersTable() {
+  const tbody = document.getElementById('chaptersTable');
+  tbody.innerHTML = '';
+  if (_chapters.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#999;padding:24px">No chapters yet for this subject.</td></tr>';
+    return;
+  }
+  _chapters.forEach(ch => {
+    const preview = ch.content.length > 70 ? ch.content.substring(0, 70) + '…' : ch.content;
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + ch.chapter_number + '</td>' +
+      '<td>' + escHtml(ch.chapter_title) + '</td>' +
+      '<td style="color:#666;font-size:13px">' + escHtml(preview) + '</td>' +
+      '<td style="display:flex;gap:6px">' +
+        '<button class="btn btn-orange" onclick="editChapter(' + ch.id + ')">Edit</button>' +
+        '<button class="btn btn-red"    onclick="deleteChapter(' + ch.id + ')">Delete</button>' +
+      '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+async function saveChapter() {
+  const subject_id     = parseInt(document.getElementById('chapterSubject').value, 10);
+  const chapter_number = parseInt(document.getElementById('chapterNumber').value, 10);
+  const chapter_title  = document.getElementById('chapterTitle').value.trim();
+  const content        = document.getElementById('chapterContent').value.trim();
+  const msg            = document.getElementById('chapterMsg');
+
+  if (!subject_id)     { toast('Select a subject first.', true); return; }
+  if (!chapter_number) { toast('Enter a chapter number.', true); return; }
+  if (!chapter_title)  { toast('Enter a chapter title.', true); return; }
+  if (!content)        { toast('Paste chapter content.', true); return; }
+
+  const existing = _chapters.find(c => c.chapter_number === chapter_number);
+  let error;
+
+  if (existing) {
+    ({ error } = await sb.from('chapters')
+      .update({ chapter_title, content })
+      .eq('id', existing.id));
+  } else {
+    ({ error } = await sb.from('chapters')
+      .insert({ subject_id, chapter_number, chapter_title, content }));
+  }
+
+  if (error) { toast('Error: ' + error.message, true); return; }
+
+  msg.textContent = existing ? 'Chapter updated!' : 'Chapter saved!';
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 2500);
+  document.getElementById('chapterTitle').value   = '';
+  document.getElementById('chapterContent').value = '';
+  document.getElementById('chapterNumber').value  = '';
+  loadChaptersForSubject();
+}
+
+function editChapter(id) {
+  const ch = _chapters.find(c => c.id === id);
+  if (!ch) return;
+  document.getElementById('chapterNumber').value  = ch.chapter_number;
+  document.getElementById('chapterTitle').value   = ch.chapter_title;
+  document.getElementById('chapterContent').value = ch.content;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast('Chapter loaded for editing.');
+}
+
+async function deleteChapter(id) {
+  if (!confirm('Delete this chapter and all its quiz questions?')) return;
+  const { error } = await sb.from('chapters').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Chapter deleted.');
+  loadChaptersForSubject();
+}
+
+// ── QUIZZES ───────────────────────────────────────────────────────────────────
+let _quizChapters = [];
+
+async function loadChaptersForQuiz() {
+  const subjectId = document.getElementById('quizSubject').value;
+  if (!subjectId) return;
+
+  const { data, error } = await sb
+    .from('chapters')
+    .select('*')
+    .eq('subject_id', subjectId)
+    .order('chapter_number');
+
+  if (error) { toast('Error: ' + error.message, true); return; }
+  _quizChapters = data || [];
+
+  const sel = document.getElementById('quizChapter');
+  sel.innerHTML = _quizChapters.length === 0
+    ? '<option value="">— No chapters yet —</option>'
+    : _quizChapters.map(ch =>
+        '<option value="' + ch.id + '">Ch ' + ch.chapter_number + ': ' + escHtml(ch.chapter_title) + '</option>'
+      ).join('');
+
+  loadQuizzes();
+}
+
+async function loadQuizzes() {
+  const chapterId = document.getElementById('quizChapter').value;
+  const tbody     = document.getElementById('quizzesTable');
+  tbody.innerHTML = '';
+
+  if (!chapterId) return;
+
+  const { data, error } = await sb
+    .from('quizzes')
+    .select('*')
+    .eq('chapter_id', chapterId)
+    .order('id');
+
+  if (error) { toast('Error loading quizzes: ' + error.message, true); return; }
+
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#999;padding:24px">No questions yet for this chapter.</td></tr>';
+    return;
+  }
+
+  data.forEach(q => {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + escHtml(q.question) + '</td>' +
+      '<td style="font-size:12px;color:#555">' + (q.options || []).map(o => escHtml(o)).join(' / ') + '</td>' +
+      '<td><strong>' + escHtml((q.options || [])[q.correct_answer] || '?') + '</strong></td>' +
+      '<td><button class="btn btn-red" onclick="deleteQuiz(' + q.id + ')">Delete</button></td>';
+    tbody.appendChild(tr);
+  });
+}
+
+async function addQuiz() {
+  const chapter_id     = parseInt(document.getElementById('quizChapter').value, 10);
+  const question       = document.getElementById('quizQuestion').value.trim();
+  const options        = [0, 1, 2, 3].map(i => document.getElementById('opt' + i).value.trim());
+  const correct_answer = parseInt(document.getElementById('correctAnswer').value, 10);
+  const msg            = document.getElementById('quizMsg');
+
+  if (!chapter_id)              { toast('Select a chapter first.', true); return; }
+  if (!question)                { toast('Enter a question.', true); return; }
+  if (options.some(o => !o))    { toast('Fill in all four options.', true); return; }
+
+  const { error } = await sb
+    .from('quizzes')
+    .insert({ chapter_id, question, options, correct_answer });
+
+  if (error) { toast('Error: ' + error.message, true); return; }
+
+  msg.textContent = 'Question added!';
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 2500);
+  document.getElementById('quizQuestion').value = '';
+  [0, 1, 2, 3].forEach(i => { document.getElementById('opt' + i).value = ''; });
+  loadQuizzes();
+}
+
+async function deleteQuiz(id) {
+  if (!confirm('Delete this question?')) return;
+  const { error } = await sb.from('quizzes').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message, true); return; }
+  toast('Question deleted.');
+  loadQuizzes();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+name: smart_ed
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.2
+  image_picker: ^1.0.7
+  camera: ^0.11.0+2
+  google_mlkit_text_recognition: ^0.11.0
+  image: ^4.1.7
+  provider: ^6.1.2
+  flutter_tts: ^4.0.2
+  speech_to_text: ^7.0.0
+  permission_handler: ^11.0.0
+  supabase_flutter: ^2.3.0
+  http: ^1.2.1
+  uuid: ^4.5.1
+  shared_preferences: ^2.3.3
+  dio: ^5.7.0
+  record: ^5.2.1
+  path_provider: ^2.1.5
+  vibration: ^2.0.0
+  file_picker: ^8.1.6
+  google_fonts: ^6.2.1
+  flutter_math_fork: ^0.7.3
+
+dependency_overrides:
+  record_linux: ^1.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_native_splash: ^2.3.6
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/logo.png"
+  
+flutter_native_splash:
+  color: "#ffffff"
+  image: assets/images/logo.png
+  android: true
+  ios: true
+  
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/logo.png
